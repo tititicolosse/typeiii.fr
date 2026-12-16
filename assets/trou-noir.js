@@ -155,7 +155,7 @@ void main(){
   for(int i=0;i<230;i++){
     float r=length(p);
     if(r<RH){chute=true;break;}
-    float dt=clamp(.075*r,.018,.9);
+    float dt=clamp(.075*r,.018,1.8);
     vec3 pp=p;
     float K=mix(kk,1.5,smoothstep(2.2,6.,r));
     v+=-K*h2*p/pow(r,5.)*dt;
@@ -163,7 +163,8 @@ void main(){
     if(SANSDISQUE<.5&&pp.y*p.y<0.){vec3 q=mix(pp,p,pp.y/(pp.y-p.y));vec4 d=disque(q,lz);col+=d.rgb*(1.-A);A+=d.a*(1.-A);if(A>.985)break;}
     float rr=length(p.xz);
     if(SANSDISQUE<.5&&rr>RIN&&rr<ROUT)brume+=dt*exp(-abs(p.y)/(.25+.06*rr))*pow(tk(2.*rr),4.)*(1.-A);
-    if(r>60.)break;
+    // Loin du trou et en train de s'éloigner : la déviation restante est négligeable.
+    if(r>60.||(r>28.&&dot(p,v)>0.))break;
   }
   col+=incand(.5)*brume*.2*(chute?.3:1.);
   vec3 dfin=normalize(v);
@@ -299,8 +300,9 @@ void main(){
   const libere = () => { if (cibles) for (const c of cibles.tout) { gl.deleteTexture(c.t); gl.deleteFramebuffer(c.f); } cibles = null; };
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  // Finesse du rendu : 0,525 pixel de rendu par pixel CSS et par unité de densité d'écran sur ordinateur (« plus net », choisi le 16/12), 0,5 sur téléphone.
-  const base = () => innerWidth < 700 ? 0.5 * dpr : 0.525 * dpr;
+  // Finesse du rendu : pleine définition de l'écran sur ordinateur (un pixel calculé par pixel affiché, demande du 16/12),
+  // 0,65 sur téléphone ; la qualité baisse d'elle-même si l'appareil ne suit pas.
+  const base = () => innerWidth < 700 ? 0.65 * dpr : 1.0 * dpr;
   let q = (window.TYPEIII_OPTIONS || {}).q || base() * ((window.TYPEIII_OPTIONS || {}).nettete || 1);
   const taille = () => {
     cv.width = Math.max(2, Math.round(cv.clientWidth * q));
@@ -368,6 +370,14 @@ void main(){
 
   window.TYPEIII_NETTETE = m => { q = base() * m; taille(); };
   if (options.capture) window.TYPEIII_CAPTURE = t => { dessine(t); return cv.toDataURL('image/png'); };
+  // Mesure de la durée de calcul d'une image (mode capture seulement) : la lecture d'un pixel attend la fin du calcul.
+  if (options.capture) window.TYPEIII_BENCH = (n, qq) => {
+    if (qq) { q = qq; taille(); }
+    const px = new Uint8Array(4); dessine(1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) { dessine(2 + i * .016); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    return { ms: +((performance.now() - t0) / n).toFixed(2), rendu: cv.width + 'x' + cv.height };
+  };
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = true, dernier = 0, lent = 0;
   const mesures = window.TYPEIII_MESURES = [];
@@ -394,7 +404,7 @@ void main(){
     if (visible && !document.hidden) {
       dessine(now / 1000);
       if (options.logo ?? 1) eclaireLogo(now / 1000);
-      if (dernier) { const d = now - dernier; mesures.push(d); if (mesures.length > 600) mesures.shift(); if (d > 40 && q > 0.35) { if (++lent > 20) { q -= 0.08; lent = 0; taille(); } } }
+      if (dernier) { const d = now - dernier; mesures.push(d); if (mesures.length > 600) mesures.shift(); lent = lent * .9 + d * .1; if (mesures.length > 40 && lent > 22 && q > 0.45) { q *= 0.85; lent = 16; mesures.length = 0; taille(); } }
       dernier = now;
     } else dernier = 0;
     requestAnimationFrame(boucle);
