@@ -173,7 +173,7 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     cielPret = 1;
   };
-  if (!(window.TYPEIII_OPTIONS || {}).sansCiel) img.src = cv.dataset.ciel || 'assets/ciel-gaia.jpg';
+  if (!(window.TYPEIII_OPTIONS || {}).sansCiel) img.src = cv.dataset.ciel || 'assets/ciel-gaia.webp';
 
   const cible = (w, h) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -187,7 +187,7 @@ void main(){
   const libere = () => { if (cibles) for (const c of cibles.tout) { gl.deleteTexture(c.t); gl.deleteFramebuffer(c.f); } cibles = null; };
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let q = innerWidth < 700 ? 0.5 * dpr : 0.42 * dpr;
+  let q = (window.TYPEIII_OPTIONS || {}).q || (innerWidth < 700 ? 0.5 * dpr : 0.42 * dpr);
   const taille = () => {
     cv.width = Math.max(2, Math.round(cv.clientWidth * q));
     cv.height = Math.max(2, Math.round(cv.clientHeight * q));
@@ -236,6 +236,7 @@ void main(){
     gl.uniform2f(fz.u.R, W, H); gl.uniform1f(fz.u.T, t); gl.uniform1f(fz.u.BL, options.halo ?? 0.22); gl.uniform1f(fz.u.RF, options.reflet ?? 0.4); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
+  if (options.capture) window.TYPEIII_CAPTURE = t => { dessine(t); return cv.toDataURL('image/png'); };
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = true, dernier = 0, lent = 0;
   const mesures = window.TYPEIII_MESURES = [];
