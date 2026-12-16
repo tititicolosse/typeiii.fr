@@ -21,7 +21,7 @@ in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
 precision highp float;
 in vec2 uv;out vec4 o;
 uniform vec2 R;uniform float T;uniform float C;uniform sampler2D S;uniform float CIEL;uniform float DIRECT;uniform float SANSDISQUE;uniform float DOP;
-uniform float SPIN;uniform float KP;uniform float KR;uniform float RH;uniform float RIN;uniform float VC;uniform float CHAUD;uniform float RESP;
+uniform float SPIN;uniform float KP;uniform float KR;uniform float RH;uniform float RIN;uniform float VC;uniform float CHAUD;uniform float RESP;uniform float FLASH;uniform float POUSS;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h3(vec3 p){return h(p.xy+p.z*17.31);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -49,9 +49,12 @@ vec4 disque(vec3 p,float lz){
   float ut=(pow(rm,1.5)+SPIN)/(pow(rm,.75)*sqrt(max(pow(rm,1.5)-3.*sqrt(rm)+2.*SPIN,1e-4)));
   // Facteur g : rapport des énergies observée et émise (vitesse orbitale + gravité). lz : moment cinétique du photon, unités M.
   float g=1./(ut*(1.-om*lz));
-  float a=atan(p.z,p.x)-T*.35/pow(r,1.5);
-  vec2 q=vec2(cos(a),sin(a))*r;
-  float var=mix(1.,.45+1.1*fbm(q*.32+vec2(T*.006,0.)),.3);
+  // Texture du disque entraînée par la rotation. La rotation différentielle l'enroulerait en fines stries au fil des minutes :
+  // deux couches décalées d'une demi-période se relaient en fondu, l'enroulement ne dépasse jamais 40 s.
+  float P=40.,t1=mod(T,P),t2=mod(T+P*.5,P),wv=abs(1.-2.*fract(T/P));
+  float a1=atan(p.z,p.x)-t1*.35/pow(r,1.5),a2=atan(p.z,p.x)-t2*.35/pow(r,1.5);
+  float f1=fbm(vec2(cos(a1),sin(a1))*r*.32+vec2(3.1,0.)),f2=fbm(vec2(cos(a2),sin(a2))*r*.32+vec2(7.9,2.));
+  float var=mix(1.,.45+1.1*mix(f1,f2,wv),.3);
   float tn=tk(rm);
   float bord=(1.-smoothstep(ROUT*.55,ROUT,r))*smoothstep(RIN,RIN+.08,r);
   // Point chaud : un amas de gaz plus chaud en orbite près du bord intérieur (comme les sursauts observés autour de Sgr A*).
@@ -65,7 +68,7 @@ vec4 disque(vec3 p,float lz){
   vec3 col=incand(.18+.9*tob)*I*1.15;
   return vec4(col,clamp(I*2.2,0.,1.));
 }
-vec3 ciel(vec3 d){
+vec3 ciel(vec3 d,float mag){
   // Orientation du ciel : la Voie lactée traverse en diagonale derrière le trou noir.
   const float ca=.906,sa=.423;
   vec3 e=vec3(ca*d.x-sa*d.y,sa*d.x+ca*d.y,d.z);
@@ -83,7 +86,31 @@ vec3 ciel(vec3 d){
     float et=step(k==0?.93:.9,hk)*smoothstep(k==0?.13:.11,0.,length(fr))*(k==0?.5+6.*m:.25+.7*m);
     e1+=et*mix(vec3(1.,.76,.55),vec3(.86,.9,1.),h3(ce+9.1));
   }
+  // Effet de lentille sur les étoiles : une étoile grossie par la gravité brille davantage (flash quand elle frôle le trou).
+  e1*=mix(1.,clamp(pow(mag,.6),1.,5.),FLASH);
   return c+e1;
+}
+// Poussière qui tombe : grains fins devant la caméra, éclairés par le disque, qui spiralent vers le trou.
+// Hachage sans motif répété (l'ancien faisait apparaître des cercles en pointillés).
+float hp(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec3 poussiere(vec2 u){
+  vec3 acc=vec3(0.);
+  float rr=length(u),an=atan(u.y,u.x);
+  for(int k=0;k<3;k++){
+    float fk=float(k);
+    float N=38.+fk*26.,M=7.+fk*5.,sp=.018+fk*.012;
+    vec2 g=vec2((an+T*(.012+fk*.006))/6.2831853*N,log(rr+.02)*M+T*sp*M);
+    vec2 ce=floor(g),fr=fract(g)-.5;
+    float hk=hp(ce+fk*17.3);
+    if(hk<.93)continue;
+    vec2 off=vec2(hp(ce+3.1),hp(ce+7.7))-.5;
+    vec2 dd=(fr-off*.6)*vec2(rr*6.2831853/N,(rr+.02)/M);
+    float taille=(.0011+.0016*fk*fk)*(.6+.8*hp(ce+11.));
+    float lum=smoothstep(taille,taille*.2,length(dd))*(.5+.5*hp(ce+5.))*(k==2?.3:.8);
+    lum*=smoothstep(.12,.45,rr)*(1.-smoothstep(1.1,1.9,rr));
+    acc+=lum*incand(.55+.25*hp(ce+2.));
+  }
+  return acc*.75;
 }
 void main(){
   vec2 c=vec2(.5*R.x,R.y*(1.-C));
@@ -93,6 +120,7 @@ void main(){
   vec3 ro=vec3(sin(yaw)*cos(el),sin(el),-cos(yaw)*cos(el))*18.;
   vec3 f=normalize(-ro),rt=normalize(cross(vec3(0.,1.,0.),f)),up=cross(f,rt);
   vec3 v=normalize(f*1.75+u.x*rt+u.y*up);
+  vec3 v0=v;
   vec3 p=ro;vec3 hv=cross(p,v);float h2=dot(hv,hv);
   float lz=-2.*hv.y;
   // Rotation (approximation calibrée) : l'attraction près du trou dépend du sens du rayon par rapport au spin,
@@ -114,7 +142,11 @@ void main(){
     if(r>60.)break;
   }
   col+=incand(.5)*brume*.2*(chute?.3:1.);
-  if(!chute)col+=(1.-A)*ciel(normalize(v));
+  vec3 dfin=normalize(v);
+  // Grossissement local par la gravité : rapport des angles solides avant et après la déviation.
+  float mag=length(cross(dFdx(v0),dFdy(v0)))/max(length(cross(dFdx(dfin),dFdy(dfin))),1e-12);
+  if(!chute)col+=(1.-A)*ciel(dfin,mag);
+  if(POUSS>0.)col+=poussiere(u)*POUSS;
   if(DIRECT>.5){float l=dot(col,vec3(.299,.587,.114));col*=(l/(1.+l))/max(l,1e-4)*1.12;col=pow(clamp(col,0.,1.),vec3(1.04));}
   o=vec4(col,1.);
 }`;
@@ -221,7 +253,8 @@ void main(){
     cibles = { scene, niv, haut, t1, t2, tout: [scene, ...niv, ...haut, t1, t2] };
   };
 
-  // Réglages publiés le 16/12 (accord de Thibault) : ciel qui tourne trois fois plus vite, point chaud, respiration, rotation douce (spin 0,5).
+  // Réglages publiés le 16/12 (accord de Thibault) : ciel qui tourne trois fois plus vite, point chaud, respiration, rotation douce (spin 0,5),
+  // flashs d'étoiles, poussière, logo éclairé.
   const options = window.TYPEIII_OPTIONS || {};
   // Grandeurs de Kerr pour un spin a (en unités de M) ; longueurs renvoyées en rayons de Schwarzschild.
   const kerr = a => {
@@ -245,6 +278,7 @@ void main(){
     const k = kerr(options.spin ?? 0.5);
     gl.uniform1f(s.u.SPIN, k.a); gl.uniform1f(s.u.KP, k.KP); gl.uniform1f(s.u.KR, k.KR); gl.uniform1f(s.u.RH, k.RH); gl.uniform1f(s.u.RIN, k.RIN);
     gl.uniform1f(s.u.VC, options.vitesseCiel ?? 3); gl.uniform1f(s.u.CHAUD, options.pointChaud ?? 1); gl.uniform1f(s.u.RESP, options.respiration ?? 1);
+    gl.uniform1f(s.u.FLASH, options.flash ?? 1); gl.uniform1f(s.u.POUSS, options.poussiere ?? 1);
     tex(s, 'S', 0, ciel);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!cibles) return;
@@ -273,9 +307,29 @@ void main(){
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = true, dernier = 0, lent = 0;
   const mesures = window.TYPEIII_MESURES = [];
+  // Logo éclairé par le disque : le reflet suit le point chaud (calcul identique à la caméra du rendu).
+  const wm = document.querySelector('.wm');
+  const eclaireLogo = t => {
+    if (!wm) return;
+    const k = kerr(options.spin ?? 0.5), vc = options.vitesseCiel ?? 3;
+    const yaw = t * .006 * vc, el = .1 + .012 * Math.sin(t * .05);
+    const ro = [Math.sin(yaw) * Math.cos(el) * 18, Math.sin(el) * 18, -Math.cos(yaw) * Math.cos(el) * 18];
+    const f = ro.map(x => -x / 18), n = Math.hypot(f[2], f[0]), rt = [f[2] / n, 0, -f[0] / n];
+    const ph = -t * .16, r0 = k.RIN + 1.15, p = [r0 * Math.cos(ph), 0, r0 * Math.sin(ph)];
+    const w = p.map((x, i) => x - ro[i]), wf = w[0] * f[0] + w[1] * f[1] + w[2] * f[2];
+    const ux = 1.75 * (w[0] * rt[0] + w[2] * rt[2]) / wf;
+    const W = cv.clientWidth, H = cv.clientHeight, uu = W < H ? W / 1.05 : Math.min(W / 1.55, H);
+    const x = W / 2 + ux * uu, r = wm.getBoundingClientRect(), c = cv.getBoundingClientRect();
+    const vit = [-Math.sin(ph), 0, Math.cos(ph)].map(z => z * -1), wl = Math.hypot(...w);
+    const appr = -(vit[0] * w[0] + vit[2] * w[2]) / wl;
+    wm.style.setProperty('--wm-x', ((c.left + x - r.left) / r.width * 100).toFixed(1) + '%');
+    wm.style.setProperty('--wm-a', (.35 + .6 * Math.max(0, appr)).toFixed(3));
+  };
+  window.TYPEIII_ECLAIRE = eclaireLogo;
   const boucle = now => {
     if (visible && !document.hidden) {
       dessine(now / 1000);
+      if (options.logo ?? 1) eclaireLogo(now / 1000);
       if (dernier) { const d = now - dernier; mesures.push(d); if (mesures.length > 600) mesures.shift(); if (d > 40 && q > 0.35) { if (++lent > 20) { q -= 0.08; lent = 0; taille(); } } }
       dernier = now;
     } else dernier = 0;
