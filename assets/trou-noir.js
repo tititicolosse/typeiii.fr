@@ -21,6 +21,7 @@ in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
 precision highp float;
 in vec2 uv;out vec4 o;
 uniform vec2 R;uniform float T;uniform float C;uniform sampler2D S;uniform float CIEL;uniform float DIRECT;uniform float SANSDISQUE;uniform float DOP;
+uniform float SPIN;uniform float KP;uniform float KR;uniform float RH;uniform float RIN;uniform float VC;uniform float CHAUD;uniform float RESP;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h3(vec3 p){return h(p.xy+p.z*17.31);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -35,21 +36,32 @@ vec3 incand(float t){
 }
 // Profil de température de Novikov-Thorne (Schwarzschild), en unités M ; normalisé à son maximum (r = 49/6 M).
 float tnt(float rm){return pow(max(0.,(1.-sqrt(6./rm))/(rm*rm*rm)),.25)/.1273;}
+// Avec rotation, le bord intérieur (ISCO) se rapproche : le profil est recalé sur ce bord.
+float tk(float rm){return tnt(rm+6.-2.*RIN);}
 const float ROUT=11.;
 vec4 disque(vec3 p,float lz){
   float r=length(p.xz);
-  if(r<3.||r>ROUT)return vec4(0.);
+  if(r>ROUT)return vec4(0.);
+  if(r<RIN)return vec4(0.);
   float rm=2.*r;
-  float om=pow(rm,-1.5);
+  // Vitesse angulaire et facteur g d'une orbite circulaire de Kerr (SPIN = 0 : Schwarzschild).
+  float om=1./(pow(rm,1.5)+SPIN);
+  float ut=(pow(rm,1.5)+SPIN)/(pow(rm,.75)*sqrt(max(pow(rm,1.5)-3.*sqrt(rm)+2.*SPIN,1e-4)));
   // Facteur g : rapport des énergies observée et émise (vitesse orbitale + gravité). lz : moment cinétique du photon, unités M.
-  float g=sqrt(1.-3./rm)/(1.-om*lz);
+  float g=1./(ut*(1.-om*lz));
   float a=atan(p.z,p.x)-T*.35/pow(r,1.5);
   vec2 q=vec2(cos(a),sin(a))*r;
   float var=mix(1.,.45+1.1*fbm(q*.32+vec2(T*.006,0.)),.3);
-  float tn=tnt(rm);
+  float tn=tk(rm);
+  float bord=(1.-smoothstep(ROUT*.55,ROUT,r))*smoothstep(RIN,RIN+.08,r);
+  // Point chaud : un amas de gaz plus chaud en orbite près du bord intérieur (comme les sursauts observés autour de Sgr A*).
+  float ph=-T*.16,r0=RIN+1.15;
+  float pc=CHAUD*exp(-dot(p.xz-r0*vec2(cos(ph),sin(ph)),p.xz-r0*vec2(cos(ph),sin(ph)))/.45);
+  // Respiration : la luminosité du disque varie lentement, de quelques pour cent (oscillations quasi périodiques).
+  float rs=1.+RESP*(.06*sin(T*.21)+.035*sin(T*.53+1.7));
+  tn*=1.+.25*pc;
   float tob=g*tn;
-  float bord=1.-smoothstep(ROUT*.55,ROUT,r);
-  float I=pow(g,DOP)*pow(tn,4.)*var*bord;
+  float I=pow(g,DOP)*pow(tn,4.)*var*bord*rs*(1.+1.1*pc);
   vec3 col=incand(.18+.9*tob)*I*1.15;
   return vec4(col,clamp(I*2.2,0.,1.));
 }
@@ -77,23 +89,28 @@ void main(){
   vec2 c=vec2(.5*R.x,R.y*(1.-C));
   float uu=R.x<R.y?R.x/1.05:min(R.x/1.55,R.y);
   vec2 u=(gl_FragCoord.xy-c)/uu;
-  float yaw=T*.006,el=.1+.012*sin(T*.05);
+  float yaw=T*.006*VC,el=.1+.012*sin(T*.05);
   vec3 ro=vec3(sin(yaw)*cos(el),sin(el),-cos(yaw)*cos(el))*18.;
   vec3 f=normalize(-ro),rt=normalize(cross(vec3(0.,1.,0.),f)),up=cross(f,rt);
   vec3 v=normalize(f*1.75+u.x*rt+u.y*up);
   vec3 p=ro;vec3 hv=cross(p,v);float h2=dot(hv,hv);
   float lz=-2.*hv.y;
+  // Rotation (approximation calibrée) : l'attraction près du trou dépend du sens du rayon par rapport au spin,
+  // réglée pour que les bords de l'ombre tombent sur ceux d'un trou de Kerr (KP : sens du spin, KR : sens contraire).
+  float sg=-hv.y/max(sqrt(h2),1e-5);
+  float kk=mix(KR,KP,.5+.5*sg);
   vec3 col=vec3(0.);float A=0.,brume=0.;bool chute=false;
   for(int i=0;i<230;i++){
     float r=length(p);
-    if(r<1.){chute=true;break;}
-    float dt=clamp(.075*r,.022,.9);
+    if(r<RH){chute=true;break;}
+    float dt=clamp(.075*r,.018,.9);
     vec3 pp=p;
-    v+=-1.5*h2*p/pow(r,5.)*dt;
+    float K=mix(kk,1.5,smoothstep(2.2,6.,r));
+    v+=-K*h2*p/pow(r,5.)*dt;
     p+=v*dt;
     if(SANSDISQUE<.5&&pp.y*p.y<0.){vec3 q=mix(pp,p,pp.y/(pp.y-p.y));vec4 d=disque(q,lz);col+=d.rgb*(1.-A);A+=d.a*(1.-A);if(A>.985)break;}
     float rr=length(p.xz);
-    if(SANSDISQUE<.5&&rr>3.&&rr<ROUT)brume+=dt*exp(-abs(p.y)/(.25+.06*rr))*pow(tnt(2.*rr),4.)*(1.-A);
+    if(SANSDISQUE<.5&&rr>RIN&&rr<ROUT)brume+=dt*exp(-abs(p.y)/(.25+.06*rr))*pow(tk(2.*rr),4.)*(1.-A);
     if(r>60.)break;
   }
   col+=incand(.5)*brume*.2*(chute?.3:1.);
@@ -187,7 +204,9 @@ void main(){
   const libere = () => { if (cibles) for (const c of cibles.tout) { gl.deleteTexture(c.t); gl.deleteFramebuffer(c.f); } cibles = null; };
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let q = (window.TYPEIII_OPTIONS || {}).q || (innerWidth < 700 ? 0.5 * dpr : 0.42 * dpr);
+  // Finesse du rendu : 0,525 pixel de rendu par pixel CSS et par unité de densité d'écran sur ordinateur (« plus net », choisi le 16/12), 0,5 sur téléphone.
+  const base = () => innerWidth < 700 ? 0.5 * dpr : 0.525 * dpr;
+  let q = (window.TYPEIII_OPTIONS || {}).q || base() * ((window.TYPEIII_OPTIONS || {}).nettete || 1);
   const taille = () => {
     cv.width = Math.max(2, Math.round(cv.clientWidth * q));
     cv.height = Math.max(2, Math.round(cv.clientHeight * q));
@@ -203,6 +222,15 @@ void main(){
   };
 
   const options = window.TYPEIII_OPTIONS || {};
+  // Grandeurs de Kerr pour un spin a (en unités de M) ; longueurs renvoyées en rayons de Schwarzschild.
+  const kerr = a => {
+    a = Math.min(Math.max(a || 0, 0), 0.98);
+    const bP = -a + 6 * Math.cos(Math.acos(-a) / 3), bR = a + 6 * Math.cos(Math.acos(a) / 3);
+    const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a)), z2 = Math.sqrt(3 * a * a + z1 * z1);
+    const isco = 3 + z2 - Math.sqrt((3 - z1) * (3 + z1 + 2 * z2));
+    return { a, KP: bP / 2 / Math.sqrt(3), KR: bR / 2 / Math.sqrt(3), RH: 0.5 * (1 + Math.sqrt(1 - a * a)), RIN: isco / 2 };
+  };
+  window.TYPEIII_KERR = kerr;
 
   const passe = (prog, dest, w, h) => { gl.useProgram(prog.p); gl.bindFramebuffer(gl.FRAMEBUFFER, dest ? dest.f : null); gl.viewport(0, 0, w, h); };
   const tex = (prog, nom, unite, t) => { gl.activeTexture(gl.TEXTURE0 + unite); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u[nom], unite); };
@@ -213,6 +241,9 @@ void main(){
     gl.uniform2f(s.u.R, W, H); gl.uniform1f(s.u.T, t); gl.uniform1f(s.u.C, cv.clientWidth < 700 ? 0.33 : 0.4);
     gl.uniform1f(s.u.CIEL, cielPret); gl.uniform1f(s.u.DIRECT, cibles ? 0 : 1);
     gl.uniform1f(s.u.SANSDISQUE, options.sansDisque ? 1 : 0); gl.uniform1f(s.u.DOP, options.doppler ?? 4);
+    const k = kerr(options.spin);
+    gl.uniform1f(s.u.SPIN, k.a); gl.uniform1f(s.u.KP, k.KP); gl.uniform1f(s.u.KR, k.KR); gl.uniform1f(s.u.RH, k.RH); gl.uniform1f(s.u.RIN, k.RIN);
+    gl.uniform1f(s.u.VC, options.vitesseCiel ?? 1); gl.uniform1f(s.u.CHAUD, options.pointChaud ?? 0); gl.uniform1f(s.u.RESP, options.respiration ?? 0);
     tex(s, 'S', 0, ciel);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!cibles) return;
@@ -236,6 +267,7 @@ void main(){
     gl.uniform2f(fz.u.R, W, H); gl.uniform1f(fz.u.T, t); gl.uniform1f(fz.u.BL, options.halo ?? 0.22); gl.uniform1f(fz.u.RF, options.reflet ?? 0.4); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
+  window.TYPEIII_NETTETE = m => { q = base() * m; taille(); };
   if (options.capture) window.TYPEIII_CAPTURE = t => { dessine(t); return cv.toDataURL('image/png'); };
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = true, dernier = 0, lent = 0;
