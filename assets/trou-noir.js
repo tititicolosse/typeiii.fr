@@ -221,6 +221,7 @@ void main(){
     cibles = { scene, niv, haut, t1, t2, tout: [scene, ...niv, ...haut, t1, t2] };
   };
 
+  // Réglages publiés le 16/12 (accord de Thibault) : ciel qui tourne trois fois plus vite, point chaud, respiration, rotation douce (spin 0,5).
   const options = window.TYPEIII_OPTIONS || {};
   // Grandeurs de Kerr pour un spin a (en unités de M) ; longueurs renvoyées en rayons de Schwarzschild.
   const kerr = a => {
@@ -241,9 +242,9 @@ void main(){
     gl.uniform2f(s.u.R, W, H); gl.uniform1f(s.u.T, t); gl.uniform1f(s.u.C, cv.clientWidth < 700 ? 0.33 : 0.4);
     gl.uniform1f(s.u.CIEL, cielPret); gl.uniform1f(s.u.DIRECT, cibles ? 0 : 1);
     gl.uniform1f(s.u.SANSDISQUE, options.sansDisque ? 1 : 0); gl.uniform1f(s.u.DOP, options.doppler ?? 4);
-    const k = kerr(options.spin);
+    const k = kerr(options.spin ?? 0.5);
     gl.uniform1f(s.u.SPIN, k.a); gl.uniform1f(s.u.KP, k.KP); gl.uniform1f(s.u.KR, k.KR); gl.uniform1f(s.u.RH, k.RH); gl.uniform1f(s.u.RIN, k.RIN);
-    gl.uniform1f(s.u.VC, options.vitesseCiel ?? 1); gl.uniform1f(s.u.CHAUD, options.pointChaud ?? 0); gl.uniform1f(s.u.RESP, options.respiration ?? 0);
+    gl.uniform1f(s.u.VC, options.vitesseCiel ?? 3); gl.uniform1f(s.u.CHAUD, options.pointChaud ?? 1); gl.uniform1f(s.u.RESP, options.respiration ?? 1);
     tex(s, 'S', 0, ciel);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!cibles) return;
