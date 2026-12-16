@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TYPE III</title>
-<meta name="claude:search" content="Page d'accueil du média TYPE III : un trou noir animé avec son disque d'accrétion occupe le premier écran, sous lequel on s'inscrit à la lettre par e-mail. Fond noir, lumière orange et crème, bande crème des trois piliers, échelle de Kardachev et présentation de l'auteur. Ressemble à la page d'accueil d'une newsletter tech et science.">
+<meta name="claude:search" content="Page d'accueil du média TYPE III : un trou noir animé avec son disque d'accrétion occupe le premier écran, sous lequel on s'inscrit à la lettre par e-mail. Fond noir, lumière orange et crème, bande crème des trois piliers, échelle de Kardachev où défilent des photos de la Terre, du Soleil et d'une galaxie, et présentation de l'auteur. Ressemble à la page d'accueil d'une newsletter tech et science.">
 <meta name="description" content="Média d'auteur francophone : intelligence, science, capital, civilisation et progrès humain.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
@@ -90,18 +90,33 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .cols h3{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:36px;margin:10px 0 10px}
 .cols p{margin:0;color:rgba(8,7,13,.76)}
 
-/* Kardachev */
-.k{padding:104px 0;border-bottom:1px solid var(--filet)}
-.k h2{font-size:clamp(34px,4.4vw,52px);line-height:1.05;margin:0 0 12px;font-weight:400;max-width:860px}
-.k h2 strong{font-weight:400;color:var(--accretion)}
-.k .src{font-size:14px;color:var(--doux);margin:0 0 44px}
-.echelle{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--star)}
-.echelle div{padding:18px 12px 0 16px;border-left:1px solid var(--filet)}
-.echelle div:first-child{border-left:0;padding-left:0}
-.echelle b{display:block;font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:48px;line-height:1}
-.echelle span{display:block;font-size:14px;color:var(--doux);margin-top:6px}
-.barre{position:relative;height:8px;border-radius:4px;background:rgba(255,240,210,.1);margin-top:28px}
-.barre i{position:absolute;inset:0 auto 0 0;width:18.25%;border-radius:4px;background:linear-gradient(90deg,var(--ember),var(--accretion) 70%,var(--star))}
+/* Kardachev : au défilement, photos de la Terre, du Soleil puis d'une galaxie (assets/kardachev.js) */
+.kv{position:relative;height:320vh;border-bottom:1px solid var(--filet)}
+.kv-colle{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#000}
+.kv-astres{position:absolute;inset:0;overflow:hidden}
+.kv-astres::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000 0,rgba(0,0,0,.88) 24%,rgba(0,0,0,.45) 42%,transparent 58%)}
+.kv-a{position:absolute;top:50%;left:72%;height:min(108vh,84vw);width:auto;max-width:none;opacity:0;transform:translate(-50%,-50%) scale(var(--s,1)) rotate(var(--r,0deg));will-change:transform,opacity;-webkit-mask-image:radial-gradient(closest-side,#000 88%,transparent);mask-image:radial-gradient(closest-side,#000 88%,transparent)}
+.kv-a.gal{height:auto;width:min(118vw,190vh);left:70%;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+.kv:not(.kv-anime) .kv-a:first-child{opacity:1}
+.kv-texte{position:relative;z-index:1;height:100%;max-width:1240px;margin:0 auto;padding:0 24px;display:flex;flex-direction:column;justify-content:center}
+.kv-texte>*{max-width:520px}
+.kv .lab{margin-bottom:18px}
+.kv h2{font-size:clamp(34px,4.2vw,54px);line-height:1.05;font-weight:400;margin:0 0 36px}
+.kv h2 strong{font-weight:400;color:var(--accretion)}
+.kv-types{list-style:none;margin:0 0 36px;padding:0;border-top:1px solid var(--filet)}
+.kv-types li{display:flex;gap:24px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--filet);color:rgba(255,240,210,.34);transition:color .6s}
+.kv-types b{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:28px;line-height:1;min-width:96px;transition:color .6s}
+.kv-types li.actif{color:var(--star)}
+.kv-types li.actif b{color:var(--accretion)}
+.kv-axe{position:relative;height:2px;background:rgba(255,240,210,.16);margin:0 0 10px}
+.kv-axe::before{content:"";position:absolute;inset:0 auto 0 0;width:24.33%;background:linear-gradient(90deg,var(--ember),var(--accretion))}
+.kv-axe i{position:absolute;top:-5px;left:24.33%;width:12px;height:12px;border-radius:50%;background:var(--accretion);box-shadow:0 0 14px var(--accretion);transform:translateX(-50%)}
+.kv-ech{display:flex;justify-content:space-between;font-family:"Instrument Serif",Georgia,serif;font-size:20px;color:var(--doux)}
+.kv-jauge p{font-size:14px;color:var(--doux);margin:14px 0 0}
+.kv:not(.kv-anime){height:auto}
+.kv:not(.kv-anime) .kv-colle{position:relative;height:auto;padding:104px 0}
+.kv:not(.kv-anime) .kv-types li{color:var(--star)}
+@media(max-width:699px){.kv-astres::after{background:linear-gradient(180deg,#000 0,rgba(0,0,0,.9) 52%,transparent 68%)}.kv-a{left:50%;top:80%;height:104vw}.kv-a.gal{width:190vw;left:50%;top:80%}.kv-texte{justify-content:flex-start;padding-top:88px}.kv-texte>*{max-width:none}.kv h2{font-size:30px;margin-bottom:20px}.kv-types{margin-bottom:22px}.kv-types li{padding:10px 0;gap:16px}.kv-types b{font-size:22px;min-width:72px}}
 
 /* Auteur */
 .auteur{padding:104px 0;display:flex;flex-wrap:wrap;gap:56px;align-items:center}
@@ -205,16 +220,28 @@ footer a:hover{color:var(--star)}
 </div>
 </section>
 
-<section class="wrap k">
-<h2 class="serif">Sur l'échelle de Kardachev, l'humanité est à <strong>≈ 0,73</strong>. Le type III maîtrise l'énergie d'une galaxie entière.</h2>
-<p class="src">Estimation : formule de l'astronome Carl Sagan, pour une consommation mondiale d'environ 20 TW.</p>
-<div class="echelle">
-<div><b>0</b><span>Point de départ</span></div>
-<div><b>I</b><span>L'énergie d'une planète</span></div>
-<div><b>II</b><span>L'énergie d'une étoile</span></div>
-<div><b style="color:var(--accretion)">III</b><span>L'énergie d'une galaxie</span></div>
+<section class="kv" id="kardachev" aria-label="L'échelle de Kardachev">
+<div class="kv-colle">
+<div class="kv-astres" aria-hidden="true">
+<img class="kv-a" src="assets/kv-terre.webp" alt="" width="1800" height="1800" decoding="async" loading="lazy">
+<img class="kv-a" src="assets/kv-soleil.webp" alt="" width="1800" height="1800" decoding="async" loading="lazy">
+<img class="kv-a gal" src="assets/kv-galaxie.webp" alt="" width="2000" height="1388" decoding="async" loading="lazy">
 </div>
-<div class="barre" role="img" aria-label="Humanité à 0,73 sur une échelle de 0 à III"><i></i></div>
+<div class="kv-texte">
+<p class="lab">L'échelle de Kardachev</p>
+<h2 class="serif">Une civilisation se mesure à l'énergie qu'elle maîtrise. L'humanité est à <strong>0,73</strong>.</h2>
+<ol class="kv-types">
+<li><b>Type I</b><span>L'énergie d'une planète</span></li>
+<li><b>Type II</b><span>L'énergie d'une étoile</span></li>
+<li><b>Type III</b><span>L'énergie d'une galaxie</span></li>
+</ol>
+<div class="kv-jauge">
+<div class="kv-axe" role="img" aria-label="Humanité à 0,73 sur une échelle de 0 à III"><i></i></div>
+<div class="kv-ech"><span>0</span><span>I</span><span>II</span><span>III</span></div>
+<p>Estimation de l'astronome Carl Sagan, pour une consommation mondiale d'environ 20 TW.</p>
+</div>
+</div>
+</div>
 </section>
 
 <section class="wrap auteur" id="auteur">
@@ -274,6 +301,7 @@ for (const f of document.querySelectorAll('form[data-abo]')) {
 }
 </script>
 <script src="assets/trou-noir.js" defer></script>
+<script src="assets/kardachev.js" defer></script>
 <script src="assets/son.js" defer></script>
 </body>
 </html>
