@@ -21,7 +21,7 @@ in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
 precision highp float;
 in vec2 uv;out vec4 o;
 uniform vec2 R;uniform float T;uniform float C;uniform sampler2D S;uniform float CIEL;uniform float DIRECT;uniform float SANSDISQUE;uniform float DOP;
-uniform float SPIN;uniform float KP;uniform float KR;uniform float RH;uniform float RIN;uniform float VC;uniform float CHAUD;uniform float RESP;uniform float FLASH;uniform float POUSS;
+uniform float SPIN;uniform float KP;uniform float KR;uniform float RH;uniform float RIN;uniform float VC;uniform float CHAUD;uniform float RESP;uniform float FLASH;uniform float POUSS;uniform sampler2D ET;uniform float VE;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h3(vec3 p){return h(p.xy+p.z*17.31);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -68,7 +68,30 @@ vec4 disque(vec3 p,float lz){
   vec3 col=incand(.18+.9*tob)*I*1.15;
   return vec4(col,clamp(I*2.2,0.,1.));
 }
-vec3 ciel(vec3 d,float mag){
+// Couleur d'une étoile selon son indice de couleur B-V (bleutée à orangée).
+vec3 teinte(float c){
+  if(c<0.)return mix(vec3(.72,.82,1.),vec3(.93,.95,1.),smoothstep(-.4,0.,c));
+  if(c<.6)return mix(vec3(.95,.96,1.),vec3(1.,.95,.86),c/.6);
+  return mix(vec3(1.,.9,.75),vec3(1.,.72,.48),smoothstep(.6,1.8,c));
+}
+// Vraies étoiles (catalogue HYG, magnitude 7,5 et plus brillantes) rangées par cases sur les six faces d'un cube, 4 par case.
+vec3 vraies(vec3 d,float sg,float kf){
+  vec3 ad=abs(d);vec2 fu;int fa;
+  if(ad.x>ad.y&&ad.x>ad.z){fu=d.yz/ad.x;fa=d.x>0.?0:1;}else if(ad.y>ad.z){fu=d.xz/ad.y;fa=d.y>0.?2:3;}else{fu=d.xy/ad.z;fa=d.z>0.?4:5;}
+  ivec2 cc=clamp(ivec2(floor((fu*.5+.5)*64.)),ivec2(0),ivec2(63));
+  int base=((fa*64+cc.y)*64+cc.x)*4;
+  vec3 e=vec3(0.);
+  for(int k=0;k<4;k++){
+    int id=base+k;vec4 t=texelFetch(ET,ivec2(id%512,id/512),0);
+    if(t.w<.5)break;
+    float mb=floor((t.w-1.)/256.),cb=t.w-1.-mb*256.;
+    float m=mb/20.-2.,ci=cb/80.-.5;
+    vec3 dd=d-t.xyz;
+    e+=teinte(ci)*min(pow(10.,-.3*(m-4.)),10.)*exp(-dot(dd,dd)/(2.*sg*sg))*kf;
+  }
+  return e;
+}
+vec3 ciel(vec3 d,float mag,float sg,float kf){
   // Orientation du ciel : la Voie lactée traverse en diagonale derrière le trou noir.
   const float ca=.906,sa=.423;
   vec3 e=vec3(ca*d.x-sa*d.y,sa*d.x+ca*d.y,d.z);
@@ -83,9 +106,10 @@ vec3 ciel(vec3 d,float mag){
     if(ad.x>ad.y&&ad.x>ad.z){fu=d.yz/ad.x;fa=sign(d.x);}else if(ad.y>ad.z){fu=d.xz/ad.y;fa=2.*sign(d.y);}else{fu=d.xy/ad.z;fa=3.*sign(d.z);}
     vec2 g2=fu*sc*.5;vec3 ce=vec3(floor(g2),fa);vec2 fr=fract(g2)-.5;
     float hk=h3(ce+float(k)*31.),m=pow(h3(ce+3.7),k==0?7.:3.);
-    float et=step(k==0?.93:.9,hk)*smoothstep(k==0?.13:.11,0.,length(fr))*(k==0?.5+6.*m:.25+.7*m);
+    float et=step(k==0?.93:.9,hk)*smoothstep(k==0?.13:.11,0.,length(fr))*(k==0?(.5+6.*m)*(1.-VE):.25+.7*m);
     e1+=et*mix(vec3(1.,.76,.55),vec3(.86,.9,1.),h3(ce+9.1));
   }
+  if(VE>.5)e1+=vraies(d,sg,kf);
   // Effet de lentille sur les étoiles : une étoile grossie par la gravité brille davantage (flash quand elle frôle le trou).
   e1*=mix(1.,clamp(pow(mag,.6),1.,5.),FLASH);
   return c+e1;
@@ -145,7 +169,9 @@ void main(){
   vec3 dfin=normalize(v);
   // Grossissement local par la gravité : rapport des angles solides avant et après la déviation.
   float mag=length(cross(dFdx(v0),dFdy(v0)))/max(length(cross(dFdx(dfin),dFdy(dfin))),1e-12);
-  if(!chute)col+=(1.-A)*ciel(dfin,mag);
+  // Taille d'une étoile : au moins un pixel une fois la déviation appliquée, sinon les étoiles étirées en arcs sont en pointillés.
+  float s0=.8/(uu*1.75),fp=max(length(dFdx(dfin)),length(dFdy(dfin))),sgf=max(s0,.7*fp);
+  if(!chute)col+=(1.-A)*ciel(dfin,mag,sgf,.9*(s0/sgf)*(s0/sgf));
   if(POUSS>0.)col+=poussiere(u)*POUSS;
   if(DIRECT>.5){float l=dot(col,vec3(.299,.587,.114));col*=(l/(1.+l))/max(l,1e-4)*1.12;col=pow(clamp(col,0.,1.),vec3(1.04));}
   o=vec4(col,1.);
@@ -224,6 +250,43 @@ void main(){
   };
   if (!(window.TYPEIII_OPTIONS || {}).sansCiel) img.src = cv.dataset.ciel || 'assets/ciel-gaia.webp';
 
+  // Vraies étoiles : liste compacte (8 octets par étoile), rangée dans une texture de 64 × 64 cases par face de cube, 4 étoiles par case.
+  const etoiles = gl.createTexture(); let etoilesPretes = 0;
+  gl.bindTexture(gl.TEXTURE_2D, etoiles);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+  // Les aperçus ne servent pas de fichier binaire : ils passent la même liste en base64 (fichier .txt).
+  const lisEtoiles = u => fetch(u).then(r => u.endsWith('.txt') ? r.text().then(t => Uint8Array.from(atob(t.trim()), c => c.charCodeAt(0)).buffer) : r.arrayBuffer());
+  const chargeEtoiles = () => lisEtoiles(cv.dataset.etoiles || 'assets/etoiles.bin').then(b => {
+    const v = new DataView(b), n = b.byteLength / 8, G = 64, K = 4, T = new Float32Array(512 * 192 * 4), lum = new Float32Array(512 * 192);
+    for (let i = 0; i < n; i++) {
+      const x = v.getInt16(i * 8, true) / 32767, y = v.getInt16(i * 8 + 2, true) / 32767, z = v.getInt16(i * 8 + 4, true) / 32767;
+      const mb = v.getUint8(i * 8 + 6), cb = v.getUint8(i * 8 + 7), w = mb * 256 + cb + 1, eclat = -mb;
+      const axes = [[x, y, z, 0], [-x, y, z, 1], [y, x, z, 2], [-y, x, z, 3], [z, x, y, 4], [-z, x, y, 5]];
+      for (const [a, p, q, fa] of axes) {
+        if (a < 0.3) continue;
+        const u0 = p / a, u1 = q / a, mg = 0.15 * 2 / G;
+        const x0 = Math.max(0, Math.floor(((u0 - mg) * .5 + .5) * G)), x1 = Math.min(G - 1, Math.floor(((u0 + mg) * .5 + .5) * G));
+        const y0 = Math.max(0, Math.floor(((u1 - mg) * .5 + .5) * G)), y1 = Math.min(G - 1, Math.floor(((u1 + mg) * .5 + .5) * G));
+        for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+          const base = ((fa * G + cy) * G + cx) * K;
+          let s = -1;
+          for (let k = 0; k < K; k++) if (lum[base + k] === 0) { s = k; break; }
+          if (s < 0) { let f = 0; for (let k = 1; k < K; k++) if (lum[base + k] < lum[base + f]) f = k; if (lum[base + f] < eclat + 300) s = f; }
+          if (s < 0) continue;
+          lum[base + s] = eclat + 300; T.set([x, y, z, w], (base + s) * 4);
+        }
+      }
+    }
+    // Les cases sont lues dans l'ordre : on tasse les étoiles en tête de case.
+    for (let c = 0; c < 6 * G * G; c++) { const L = []; for (let k = 0; k < K; k++) if (T[(c * K + k) * 4 + 3] > 0) L.push(T.slice((c * K + k) * 4, (c * K + k) * 4 + 4)); for (let k = 0; k < K; k++) T.set(k < L.length ? L[k] : [0, 0, 0, 0], (c * K + k) * 4); }
+    gl.bindTexture(gl.TEXTURE_2D, etoiles);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 512, 192, 0, gl.RGBA, gl.FLOAT, T);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    etoilesPretes = 1;
+  }).catch(() => {});
+  if ((window.TYPEIII_OPTIONS || {}).vraiesEtoiles ?? 1) chargeEtoiles();
+  window.TYPEIII_ETOILES = () => etoilesPretes || chargeEtoiles();
+
   const cible = (w, h) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -254,7 +317,7 @@ void main(){
   };
 
   // Réglages publiés le 16/12 (accord de Thibault) : ciel qui tourne trois fois plus vite, point chaud, respiration, rotation douce (spin 0,5),
-  // flashs d'étoiles, poussière, logo éclairé.
+  // flashs d'étoiles, poussière, logo éclairé, vraies étoiles du catalogue HYG.
   const options = window.TYPEIII_OPTIONS || {};
   // Grandeurs de Kerr pour un spin a (en unités de M) ; longueurs renvoyées en rayons de Schwarzschild.
   const kerr = a => {
@@ -279,7 +342,8 @@ void main(){
     gl.uniform1f(s.u.SPIN, k.a); gl.uniform1f(s.u.KP, k.KP); gl.uniform1f(s.u.KR, k.KR); gl.uniform1f(s.u.RH, k.RH); gl.uniform1f(s.u.RIN, k.RIN);
     gl.uniform1f(s.u.VC, options.vitesseCiel ?? 3); gl.uniform1f(s.u.CHAUD, options.pointChaud ?? 1); gl.uniform1f(s.u.RESP, options.respiration ?? 1);
     gl.uniform1f(s.u.FLASH, options.flash ?? 1); gl.uniform1f(s.u.POUSS, options.poussiere ?? 1);
-    tex(s, 'S', 0, ciel);
+    tex(s, 'S', 0, ciel); tex(s, 'ET', 1, etoiles);
+    gl.uniform1f(s.u.VE, etoilesPretes && (options.vraiesEtoiles ?? 1) ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!cibles) return;
     const { scene, niv, haut, t1, t2 } = cibles;
