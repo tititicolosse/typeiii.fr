@@ -45,6 +45,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .top nav .btn{color:#000;background:var(--star);padding:10px 18px;border-radius:999px;font-weight:700}
 .une{position:relative;z-index:2;margin-top:auto;padding-bottom:44px;display:grid;gap:26px;justify-items:center;text-align:center}
 .wm{font-weight:900;font-stretch:125%;font-size:clamp(52px,9vw,132px);line-height:.85;letter-spacing:-.005em;word-spacing:.04em;margin:0;text-shadow:0 0 40px rgba(0,0,0,.55)}
+/* Logo éclairé par le disque : le reflet suit le point chaud (variables posées par assets/trou-noir.js). */
+.wm.eclaire{background:radial-gradient(36% 130% at var(--wm-x,50%) 5%,rgba(255,132,56,var(--wm-a,.35)),rgba(255,132,56,0) 78%),linear-gradient(var(--star),var(--star));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 28px rgba(0,0,0,.5))}
 .accroche{font-size:clamp(24px,3vw,36px);line-height:1.15;margin:18px auto 0;max-width:760px}
 .par{font-size:17px;color:var(--doux);margin:10px 0 0}
 
@@ -160,7 +162,7 @@ footer a:hover{color:var(--star)}
 
 <div class="wrap une">
 <div>
-<h1 class="wm">TYPE III</h1>
+<h1 class="wm eclaire">TYPE III</h1>
 <p class="accroche serif"><em>Intelligence, science, capital, civilisation et progrès humain.</em></p>
 <p class="par">Un média d'auteur francophone, dirigé par Thibault Lechevallier.</p>
 </div>
