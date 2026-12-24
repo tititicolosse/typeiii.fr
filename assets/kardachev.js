@@ -19,6 +19,7 @@
     // Fondus successifs, sans surimpression : un astre s'efface dans le noir avant que le suivant n'apparaisse.
     const w = [1 - s(.25, .32, p), s(.33, .40, p) * (1 - s(.59, .66, p)), s(.67, .74, p)];
     const actif = p < .325 ? 0 : p < .665 ? 1 : 2;
+    if (sec.classList.contains('kv-en3d')) return; // la version 3D gère tout
     lignes.forEach((l, i) => l.classList.toggle('actif', i === actif));
     astres.forEach((im, i) => {
       // Chaque astre grossit doucement pendant qu'il est à l'écran ; la galaxie tourne très légèrement.
