@@ -39,6 +39,12 @@ float tnt(float rm){return pow(max(0.,(1.-sqrt(6./rm))/(rm*rm*rm)),.25)/.1273;}
 // Avec rotation, le bord intérieur (ISCO) se rapproche : le profil est recalé sur ce bord.
 float tk(float rm){return tnt(rm+6.-2.*RIN);}
 const float ROUT=11.;
+#ifdef FILM
+// Matière façon film (24/12) : fibres fines de gaz, périodiques en angle pour ne laisser aucune couture.
+float np(vec2 p,float P){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float x0=mod(i.x,P),x1=mod(i.x+1.,P);return mix(mix(h(vec2(x0,i.y)),h(vec2(x1,i.y)),f.x),mix(h(vec2(x0,i.y+1.)),h(vec2(x1,i.y+1.)),f.x),f.y);}
+float fbp(vec2 p,float P){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*np(p,P);p=p*2.+vec2(0.,5.3);P*=2.;a*=.5;}return v;}
+float fin(float a,float r){vec2 q=vec2(cos(a),sin(a))*r;float w=fbm(q*.9+4.);float k=a/6.2831853;return .3*fbm(q*1.5+w*1.6)+.4*fbp(vec2(k*18.,r*2.6+w*1.5),18.)+.3*fbp(vec2(k*54.,r*7.+w*3.),54.);}
+#endif
 vec4 disque(vec3 p,float lz){
   float r=length(p.xz);
   if(r>ROUT)return vec4(0.);
@@ -54,7 +60,12 @@ vec4 disque(vec3 p,float lz){
   float P=40.,t1=mod(T,P),t2=mod(T+P*.5,P),wv=abs(1.-2.*fract(T/P));
   float a1=atan(p.z,p.x)-t1*.35/pow(r,1.5),a2=atan(p.z,p.x)-t2*.35/pow(r,1.5);
   float f1=fbm(vec2(cos(a1),sin(a1))*r*.32+vec2(3.1,0.)),f2=fbm(vec2(cos(a2),sin(a2))*r*.32+vec2(7.9,2.));
+#ifdef FILM
+  float ff=mix(fin(a1,r),fin(a2,r),wv);
+  float var=mix(1.,.45+1.1*mix(f1,f2,wv),.45)*mix(1.,smoothstep(.12,.72,ff)*1.55,.5);
+#else
   float var=mix(1.,.45+1.1*mix(f1,f2,wv),.3);
+#endif
   float tn=tk(rm);
   float bord=(1.-smoothstep(ROUT*.55,ROUT,r))*smoothstep(RIN,RIN+.08,r);
   // Point chaud : un amas de gaz plus chaud en orbite près du bord intérieur (comme les sursauts observés autour de Sgr A*).
@@ -65,8 +76,14 @@ vec4 disque(vec3 p,float lz){
   tn*=1.+.25*pc;
   float tob=g*tn;
   float I=pow(g,DOP)*pow(tn,4.)*var*bord*rs*(1.+1.1*pc);
+#ifdef FILM
+  // Creux en braise rouge plutôt que bruns, disque opaque au premier plan.
+  vec3 col=incand(min(.16+.9*tob*mix(.55,1.,clamp(var,0.,1.25)),1.17))*I*1.08;
+  return vec4(col,1.-exp(-(I*7.+1.6*bord*tn*tn)));
+#else
   vec3 col=incand(.18+.9*tob)*I*1.15;
   return vec4(col,clamp(I*2.2,0.,1.));
+#endif
 }
 // Couleur d'une étoile selon son indice de couleur B-V (bleutée à orangée).
 vec3 teinte(float c){
@@ -98,7 +115,13 @@ vec3 ciel(vec3 d,float mag,float sg,float kf){
   float lon=atan(e.x,e.z)+1.15,lat=asin(clamp(e.y,-1.,1.))-.12;
   vec2 st=vec2(.5-lon/6.2831853,.5-lat/3.1415927);
   vec3 c=vec3(0.);
-  if(CIEL>.5){vec3 t=max(texture(S,st).rgb-.07,0.)/.93;c=pow(t,vec3(1.9))*vec3(1.,.84,.7)*.75;}
+#ifdef FILM
+  // Niveau de détail calculé sur la direction : sans cela, la couture de la carte dessine un filet en pointillés autour de l'anneau.
+  vec3 cg=textureLod(S,st,max(0.,log2(max(length(dFdx(d)),length(dFdy(d)))*float(textureSize(S,0).x)/6.2831853))).rgb;
+#else
+  vec3 cg=texture(S,st).rgb;
+#endif
+  if(CIEL>.5){vec3 t=max(cg-.07,0.)/.93;c=pow(t,vec3(1.9))*vec3(1.,.84,.7)*.75;}
   vec3 e1=vec3(0.);
   for(int k=0;k<2;k++){
     float sc=k==0?170.:430.;
@@ -152,21 +175,30 @@ void main(){
   float sg=-hv.y/max(sqrt(h2),1e-5);
   float kk=mix(KR,KP,.5+.5*sg);
   vec3 col=vec3(0.);float A=0.,brume=0.;bool chute=false;
-  for(int i=0;i<230;i++){
+#ifdef FILM
+  const int NP=340;const float PAS=.052,PMIN=.014,PMAX=1.4,OPA=.995;
+#else
+  const int NP=230;const float PAS=.075,PMIN=.018,PMAX=1.8,OPA=.985;
+#endif
+  for(int i=0;i<NP;i++){
     float r=length(p);
     if(r<RH){chute=true;break;}
-    float dt=clamp(.075*r,.018,1.8);
+    float dt=clamp(PAS*r,PMIN,PMAX);
     vec3 pp=p;
     float K=mix(kk,1.5,smoothstep(2.2,6.,r));
     v+=-K*h2*p/pow(r,5.)*dt;
     p+=v*dt;
-    if(SANSDISQUE<.5&&pp.y*p.y<0.){vec3 q=mix(pp,p,pp.y/(pp.y-p.y));vec4 d=disque(q,lz);col+=d.rgb*(1.-A);A+=d.a*(1.-A);if(A>.985)break;}
+    if(SANSDISQUE<.5&&pp.y*p.y<0.){vec3 q=mix(pp,p,pp.y/(pp.y-p.y));vec4 d=disque(q,lz);col+=d.rgb*(1.-A);A+=d.a*(1.-A);if(A>OPA)break;}
     float rr=length(p.xz);
     if(SANSDISQUE<.5&&rr>RIN&&rr<ROUT)brume+=dt*exp(-abs(p.y)/(.25+.06*rr))*pow(tk(2.*rr),4.)*(1.-A);
     // Loin du trou et en train de s'éloigner : la déviation restante est négligeable.
     if(r>60.||(r>28.&&dot(p,v)>0.))break;
   }
+#ifdef FILM
+  col+=incand(.5)*brume*.2*(chute?mix(.3,1.,smoothstep(0.,.9,A)):1.);
+#else
   col+=incand(.5)*brume*.2*(chute?.3:1.);
+#endif
   vec3 dfin=normalize(v);
   // Grossissement local par la gravité : rapport des angles solides avant et après la déviation.
   float mag=length(cross(dFdx(v0),dFdy(v0)))/max(length(cross(dFdx(dfin),dFdy(dfin))),1e-12);
@@ -212,6 +244,10 @@ void main(){
   col*=1.-.38*smoothstep(.45,1.15,length(q*vec2(.62,.9)));
   float l=dot(col,vec3(.299,.587,.114));
   col*=(l/(1.+l))/max(l,1e-4)*1.12;
+#ifdef FILM
+  // Blanc crème contenu dans les hautes lumières, jamais jaune citron.
+  float ex=max(0.,max(col.r,col.g)-1.);col+=ex*vec3(0.,0.,.42);col.g=min(col.g,.93);
+#endif
   col=pow(clamp(col,0.,1.),vec3(1.04));
   col+=(h(gl_FragCoord.xy+fract(T)*61.)-.5)*.035;
   o=vec4(col,1.);
@@ -227,8 +263,11 @@ void main(){
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
     return { p, u };
   };
-  let P;
-  try { P = { scene: programme(SCENE), bas: programme(BAS), haut: programme(HAUT), trait: programme(TRAIT), final: programme(FINAL) }; }
+  // Matière façon film (publiée le 24/12, accord de Thibault ; options.film = 0 rend l'ancien aspect) : disque plus détaillé et opaque, couleurs et lentille plus fines.
+  let P, film = !!((window.TYPEIII_OPTIONS || {}).film ?? 1);
+  const monte = () => { const f = s => film ? s.replace('#version 300 es', '#version 300 es\n#define FILM') : s; return { scene: programme(f(SCENE)), bas: programme(BAS), haut: programme(HAUT), trait: programme(TRAIT), final: programme(f(FINAL)) }; };
+  window.TYPEIII_FILM = on => { if (film !== !!on) { film = !!on; P = monte(); } };
+  try { P = monte(); }
   catch (e) { console.warn('TYPE III : rendu indisponible', e); return; }
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -339,7 +378,7 @@ void main(){
     passe(s, cibles ? cibles.scene : null, W, H);
     gl.uniform2f(s.u.R, W, H); gl.uniform1f(s.u.T, t); gl.uniform1f(s.u.C, cv.clientWidth < 700 ? 0.33 : 0.4);
     gl.uniform1f(s.u.CIEL, cielPret); gl.uniform1f(s.u.DIRECT, cibles ? 0 : 1);
-    gl.uniform1f(s.u.SANSDISQUE, options.sansDisque ? 1 : 0); gl.uniform1f(s.u.DOP, options.doppler ?? 4);
+    gl.uniform1f(s.u.SANSDISQUE, options.sansDisque ? 1 : 0); gl.uniform1f(s.u.DOP, options.doppler ?? (film ? 3.1 : 4));
     const k = kerr(options.spin ?? 0.5);
     gl.uniform1f(s.u.SPIN, k.a); gl.uniform1f(s.u.KP, k.KP); gl.uniform1f(s.u.KR, k.KR); gl.uniform1f(s.u.RH, k.RH); gl.uniform1f(s.u.RIN, k.RIN);
     gl.uniform1f(s.u.VC, options.vitesseCiel ?? 3); gl.uniform1f(s.u.CHAUD, options.pointChaud ?? 1); gl.uniform1f(s.u.RESP, options.respiration ?? 1);
@@ -365,7 +404,7 @@ void main(){
     passe(P.trait, t2, t2.w, t2.h); tex(P.trait, 'S', 0, t1.t); gl.uniform2f(P.trait.u.px, 1 / t2.w, 1 / t2.h); gl.uniform1f(P.trait.u.PAS, 7); gl.drawArrays(gl.TRIANGLES, 0, 3);
     const fz = P.final;
     passe(fz, null, W, H); tex(fz, 'S', 0, scene.t); tex(fz, 'B', 1, acc.t); tex(fz, 'L', 2, t2.t);
-    gl.uniform2f(fz.u.R, W, H); gl.uniform1f(fz.u.T, t); gl.uniform1f(fz.u.BL, options.halo ?? 0.22); gl.uniform1f(fz.u.RF, options.reflet ?? 0.4); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform2f(fz.u.R, W, H); gl.uniform1f(fz.u.T, t); gl.uniform1f(fz.u.BL, options.halo ?? (film ? 0.2 : 0.22)); gl.uniform1f(fz.u.RF, options.reflet ?? (film ? 0.32 : 0.4)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
   window.TYPEIII_NETTETE = m => { q = base() * m; taille(); };
