@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TYPE III</title>
-<meta name="claude:search" content="Page d'accueil du média TYPE III : un trou noir animé avec son disque d'accrétion occupe le premier écran, sous lequel on s'inscrit à la lettre par e-mail. Fond noir, lumière orange et crème, bande crème des trois piliers, échelle de Kardachev où défilent des photos de la Terre, du Soleil et d'une galaxie, et présentation de l'auteur. Ressemble à la page d'accueil d'une newsletter tech et science.">
+<meta name="claude:search" content="Page d'accueil du média TYPE III : un trou noir animé avec son disque d'accrétion occupe le premier écran, sous lequel on s'inscrit à la lettre par e-mail. Fond noir, lumière orange et crème, bande crème des trois piliers, échelle de Kardachev en un plan 3D continu de la Terre au Soleil puis à une galaxie, et présentation de l'auteur. Ressemble à la page d'accueil d'une newsletter tech et science.">
 <meta name="description" content="Média d'auteur francophone : intelligence, science, capital, civilisation et progrès humain.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
@@ -168,6 +168,16 @@ footer a:hover{color:var(--star)}
 .son{position:absolute;z-index:3;right:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);display:flex;align-items:center;justify-content:center;width:42px;height:42px;color:var(--doux);background:rgba(0,0,0,.35);border:1px solid var(--filet);border-radius:50%;padding:0;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .son:hover,.son[aria-pressed=true]{color:var(--star);border-color:rgba(255,240,210,.35)}
 .son svg{width:18px;height:18px}
+/* Échelle de Kardachev en plein écran : image continue, texte en bas à gauche. */
+.kv.kv-en3d{height:480vh}
+.kv-3d{position:absolute;inset:0;width:100%;height:100%;display:none}
+.kv-en3d .kv-3d{display:block}
+.kv-en3d .kv-a{display:none}
+.kv-en3d .kv-astres::after{background:linear-gradient(180deg,#000 0,transparent 14%),linear-gradient(0deg,#000 0,rgba(0,0,0,.35) 12%,transparent 30%),linear-gradient(90deg,rgba(0,0,0,.82) 0,rgba(0,0,0,.55) 26%,transparent 46%)}
+.kv-en3d .kv-texte{justify-content:flex-end;padding-bottom:clamp(40px,8vh,88px)}
+.kv-en3d .kv-texte>*{max-width:440px}
+.kv-en3d h2{font-size:clamp(32px,3.5vw,48px)}
+@media(max-width:699px){.kv-en3d .kv-astres::after{background:linear-gradient(180deg,#000 0,rgba(0,0,0,.94) 44%,rgba(0,0,0,.86) 56%,transparent 66%),linear-gradient(0deg,#000 0,transparent 10%)}.kv-en3d .kv-texte{justify-content:flex-start;padding-top:68px;padding-bottom:0}.kv.kv-en3d h2{font-size:29px;margin-bottom:16px}.kv-en3d .kv-types{margin-bottom:18px}.kv-en3d .kv-types li{padding:8px 0}.kv-en3d .kv-texte>*{max-width:none}}
 </style>
 </head>
 <body>
@@ -302,6 +312,7 @@ for (const f of document.querySelectorAll('form[data-abo]')) {
 </script>
 <script src="assets/trou-noir.js" defer></script>
 <script src="assets/kardachev.js" defer></script>
+<script src="assets/kardachev-3d.js" defer></script>
 <script src="assets/son.js" defer></script>
 </body>
 </html>
