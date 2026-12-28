@@ -1,0 +1,11 @@
+/* Grand pied de page : ligne de lumière au bord d'un horizon noir, nom du média dans l'ombre. */
+.horizon{position:relative;isolation:isolate;overflow:hidden;background:#000;border:0;color:var(--doux);font-size:16px;margin-top:auto}
+.horizon canvas,.horizon .repli{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.horizon .repli[hidden]{display:none}
+.horizon .repli{background:radial-gradient(120vw 120vw at 50% calc(26% + 120vw),#000 99.4%,rgba(255,224,180,.95) 99.75%,rgba(255,132,61,.55) 100.3%,rgba(231,75,24,.16) 104%,transparent 112%)}
+.horizon .wrap{display:block;padding-top:clamp(120px,12vw,180px);padding-bottom:34px}
+.horizon .nom{margin:0;font-weight:900;font-stretch:125%;font-size:min(calc((100vw - 48px)/4.96),160px);line-height:.8;letter-spacing:-.01em;color:var(--star);white-space:nowrap;text-align:center}
+.horizon .bas{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:14px 32px;margin-top:clamp(36px,5vw,64px)}
+.horizon nav{display:flex;flex-wrap:wrap;gap:4px 28px}
+.horizon nav a{display:inline-flex;align-items:center;min-height:44px;color:var(--star);text-decoration:none}
+.horizon nav a:hover{text-decoration:underline;text-decoration-color:var(--accretion);text-underline-offset:.3em}

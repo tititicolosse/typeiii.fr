@@ -34,3 +34,13 @@ a:focus-visible{outline:2px solid var(--accretion);outline-offset:3px}
 .pied a:hover{color:var(--star)}
 
 @media(max-width:700px){.top nav a:not(.btn){display:none}}
+/* Page Méthode : mise en page magazine, avec le halo Ember d'origine en haut de page. */
+.methode{background:radial-gradient(ellipse at 50% -10%,rgba(231,75,24,.2),rgba(0,0,0,0) 55%) 50% 0/100% 960px no-repeat;padding:clamp(56px,8vw,120px) 0 24px}
+.methode .wrap{max-width:1240px}
+.methode h1{font-size:clamp(76px,15vw,216px);line-height:.82;letter-spacing:-.02em;margin:0 0 clamp(28px,3.4vw,48px) -.04em}
+.methode .chapo{font-size:clamp(26px,3.3vw,44px);line-height:1.15;max-width:19em;text-wrap:balance;margin:0 0 clamp(56px,7vw,104px)}
+.methode section{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px 48px;border-top:1px solid rgba(255,240,210,.3);padding:26px 0 clamp(44px,5vw,72px)}
+.methode section:last-of-type{padding-bottom:24px}
+.methode h2{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(32px,3.4vw,46px);line-height:1.02;color:var(--star);margin:0}
+.methode p.dit{font-size:clamp(18px,1.55vw,21px);line-height:1.6;max-width:33em;margin:4px 0 0}
+@media(max-width:760px){.methode section{grid-template-columns:1fr}}
